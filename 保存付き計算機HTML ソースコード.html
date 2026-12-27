@@ -1,0 +1,1438 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>プロセカ イベントポイント計算機（保存付きHTML版）</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #eceef8;
+        --surface: #ffffff;
+        --text: #1b2140;
+        --dim: #5b6486;
+        --border: #d3d8ef;
+        --accent: #0b7ea4;
+        --on-accent: #ffffff;
+        --highlight: #d6336c;
+        --input-bg: #ffffff;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0d1128;
+          --surface: #171d3d;
+          --text: #eef1ff;
+          --dim: #9aa3c7;
+          --border: #2a3263;
+          --accent: #3fd8f2;
+          --on-accent: #06222b;
+          --highlight: #ff5c93;
+          --input-bg: #121838;
+        }
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font-family: -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN",
+          "Hiragino Sans", "Noto Sans JP", "Yu Gothic UI", "Yu Gothic", Meiryo, sans-serif;
+        padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+        -webkit-text-size-adjust: 100%;
+      }
+      button, select, input:not([type="checkbox"], [type="radio"], [type="range"]) {
+        min-height: 2.75rem;
+        font: inherit;
+        color: inherit;
+      }
+      main { max-width: 48rem; margin: 0 auto; padding: 0 1rem 2.5rem; }
+
+      .tabbar {
+        position: sticky; top: 0; z-index: 10;
+        margin: 0 -1rem; padding: 0.75rem 1rem;
+        background: var(--bg);
+      }
+      .tabs { display: flex; gap: 0.5rem; }
+      .tab {
+        flex: 1; min-width: 0; white-space: nowrap; overflow: hidden;
+        text-overflow: ellipsis; cursor: pointer;
+        border-radius: 999px; padding: 0.5rem 0.375rem;
+        font-size: 0.8125rem; font-weight: 700;
+        background: var(--surface); color: var(--dim);
+        border: 1px solid var(--border);
+      }
+      @media (min-width: 640px) {
+        .tab { padding: 0.5rem 0.75rem; font-size: 0.9375rem; }
+      }
+      .tab[aria-selected="true"] {
+        background: var(--accent); color: var(--on-accent); border-color: var(--accent);
+      }
+
+      .settings-toggle {
+        width: 100%; display: flex; align-items: center; justify-content: space-between;
+        cursor: pointer; text-align: left;
+        border: 1px solid var(--border); border-radius: 0.5rem;
+        background: var(--surface); padding: 0.5rem 0.75rem;
+        font-size: 0.875rem; font-weight: 700;
+      }
+      .settings-toggle .chev { color: var(--dim); }
+      .settings-panel {
+        display: grid; grid-template-columns: 1fr; gap: 1rem; margin-top: 1rem;
+      }
+      @media (min-width: 640px) {
+        .settings-panel { grid-template-columns: 1fr 1fr; }
+        .grid-2 { grid-template-columns: 1fr 1fr !important; }
+      }
+      .grid-2 { display: grid; grid-template-columns: 1fr; gap: 1rem; }
+      .grid-bonus { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+
+      .field > span, .field-label {
+        display: block; margin-bottom: 0.25rem; font-size: 0.875rem; font-weight: 700;
+      }
+      .field .sub { display: block; margin-top: 0.25rem; font-size: 0.75rem; color: var(--dim); font-weight: 400; }
+      input[type="number"], input[type="text"], select {
+        width: 100%; border: 1px solid var(--border); border-radius: 0.5rem;
+        background: var(--input-bg); padding: 0.5rem 0.75rem; font-size: 1rem;
+      }
+      select { appearance: auto; }
+      input:disabled, select:disabled { opacity: 0.6; }
+
+      .bonus-wrap { position: relative; }
+      .bonus-display {
+        display: flex; align-items: center;
+        min-height: 2.75rem; border: 1px solid var(--border); border-radius: 0.5rem;
+        background: var(--input-bg); padding: 0.5rem 6rem 0.5rem 0.75rem;
+        font-weight: 700; font-variant-numeric: tabular-nums;
+      }
+      .bonus-wrap input[type="number"] { padding-right: 6rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+      .direct-btn {
+        position: absolute; right: 0.25rem; top: 50%; transform: translateY(-50%);
+        min-height: 2.25rem; white-space: nowrap; cursor: pointer;
+        border-radius: 999px; padding: 0.25rem 0.625rem;
+        font-size: 0.75rem; font-weight: 700;
+        background: transparent; color: var(--dim); border: 1px solid var(--border);
+      }
+      .direct-btn[aria-pressed="true"] {
+        background: var(--accent); color: var(--on-accent); border-color: var(--accent);
+      }
+      .effective-display {
+        display: flex; align-items: center;
+        min-height: 2.75rem; border: 1px solid var(--border); border-radius: 0.5rem;
+        background: var(--input-bg); padding: 0.5rem 0.75rem;
+        font-weight: 700; font-variant-numeric: tabular-nums;
+      }
+
+      fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+      legend { font-size: 0.875rem; font-weight: 700; margin-bottom: 0.5rem; padding: 0; }
+      .note { font-size: 0.875rem; color: var(--dim); margin: 0 0 0.5rem; }
+
+      .members { display: flex; flex-direction: column; gap: 1rem; }
+      .member {
+        border: 1px solid var(--border); border-radius: 0.75rem;
+        background: var(--surface); padding: 1rem;
+      }
+      .member h3 { margin: 0 0 0.75rem; font-size: 0.875rem; }
+      .member .group-label { margin: 0 0 0.5rem; font-size: 0.875rem; font-weight: 700; }
+      .member .group-label.dim { color: var(--dim); }
+      .toggles { display: flex; gap: 0.375rem; }
+      @media (min-width: 640px) { .toggles { gap: 0.5rem; } }
+      .toggle {
+        flex: 1; white-space: nowrap; cursor: pointer;
+        border-radius: 999px; padding: 0.375rem 0.5rem;
+        font-size: 0.75rem; font-weight: 700;
+        background: transparent; color: var(--dim); border: 1px solid var(--border);
+      }
+      @media (min-width: 640px) { .toggle { font-size: 0.8125rem; padding: 0.375rem 0.75rem; } }
+      .toggle[aria-pressed="true"] {
+        background: var(--accent); color: var(--on-accent); border-color: var(--accent);
+      }
+      .toggle:disabled { cursor: not-allowed; opacity: 0.5; }
+      .member-grid {
+        display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 5.5rem;
+        gap: 0.5rem; margin-top: 0.75rem; align-items: start;
+      }
+      @media (min-width: 640px) { .member-grid { gap: 0.75rem; } }
+      .mini-label { display: block; margin-bottom: 0.25rem; font-size: 0.75rem; font-weight: 700; color: var(--dim); }
+      .member-bonus {
+        display: flex; align-items: center; justify-content: center;
+        min-height: 2.75rem; font-size: 1rem; font-weight: 700;
+        font-variant-numeric: tabular-nums;
+      }
+      .member-bonus.dim { opacity: 0.5; }
+      .skill-block { margin-top: 1rem; border-top: 1px solid var(--border); padding-top: 0.75rem; }
+      .skill-grid {
+        display: grid; grid-template-columns: minmax(0, 1fr) 5.5rem;
+        gap: 0.5rem; align-items: start;
+      }
+      @media (min-width: 640px) { .skill-grid { gap: 0.75rem; } }
+      input[type="range"] {
+        width: 100%; height: 2.25rem; margin: 0; accent-color: var(--accent); cursor: pointer;
+      }
+      .skill-range {
+        display: flex; justify-content: space-between;
+        font-size: 0.75rem; font-weight: 700; color: var(--dim);
+        font-variant-numeric: tabular-nums;
+      }
+      .skill-value {
+        display: flex; align-items: center; justify-content: center;
+        min-height: 2.75rem; font-size: 1rem; font-weight: 700;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .check-label {
+        display: flex; align-items: center; gap: 0.5rem; cursor: pointer;
+        border: 1px solid var(--border); border-radius: 0.5rem;
+        background: var(--surface); padding: 0.625rem 0.75rem;
+        font-size: 0.875rem; font-weight: 700; min-height: 2.75rem;
+      }
+      .check-label input[type="checkbox"] {
+        width: 1.25rem; height: 1.25rem; flex-shrink: 0; accent-color: var(--accent); margin: 0;
+      }
+
+      .result {
+        margin-top: 1.5rem; border: 1px solid var(--border); border-radius: 1rem;
+        background: var(--surface); padding: 1.25rem;
+      }
+      .result-head { text-align: center; }
+      .result-head .label {
+        margin: 0; display: flex; align-items: center; justify-content: center; gap: 0.5rem;
+        font-size: 0.875rem; font-weight: 700; color: var(--dim);
+      }
+      .points {
+        margin: 0; font-size: 3rem; line-height: 1.15; font-weight: 900;
+        color: var(--highlight); font-variant-numeric: tabular-nums;
+      }
+      .result-head .sub { margin: 0.25rem 0 0; font-size: 0.75rem; color: var(--dim); }
+      .steps { margin-top: 1.25rem; }
+      .step {
+        display: flex; align-items: baseline; justify-content: space-between; gap: 0.75rem;
+        border-bottom: 1px solid var(--border); padding: 0.375rem 0;
+      }
+      .step:last-child { border-bottom: 0; }
+      .step .step-label { font-size: 0.875rem; color: var(--dim); }
+      .step .step-value { font-size: 1rem; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+      .blocked {
+        margin: 1rem 0 0; border-radius: 0.5rem; background: var(--bg);
+        padding: 0.5rem 0.75rem; text-align: center; font-size: 0.875rem; font-weight: 700;
+      }
+      footer { margin-top: 2rem; text-align: center; }
+      footer p { margin: 0; font-size: 0.8125rem; color: var(--dim); line-height: 1.7; }
+      footer a {
+        color: var(--accent); word-break: break-all; max-width: 100%;
+        display: inline-block; padding: 0.25rem 0; min-height: 2rem;
+      }
+      .stack { display: flex; flex-direction: column; gap: 1rem; }
+      .mt { margin-top: 1rem; }
+      .tab-count { font-variant-numeric: tabular-nums; }
+      .save-block {
+        margin-top: 1.25rem; border-top: 1px solid var(--border); padding-top: 1rem;
+        display: flex; flex-direction: column; gap: 0.75rem;
+      }
+      .save-btn {
+        width: 100%; cursor: pointer; border: 0; border-radius: 0.5rem;
+        background: var(--accent); color: var(--on-accent);
+        padding: 0.625rem 1rem; font-size: 1rem; font-weight: 700;
+      }
+      .save-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+      .save-note { margin: 0; font-size: 0.75rem; color: var(--dim); text-align: center; }
+      .save-feedback {
+        margin: 0; border-radius: 0.5rem; background: var(--bg);
+        padding: 0.5rem 0.75rem; text-align: center; font-size: 0.875rem; font-weight: 700;
+      }
+      .saved-empty {
+        margin: 0; border: 1px solid var(--border); border-radius: 1rem;
+        background: var(--surface); padding: 1.5rem 1.25rem;
+        text-align: center; font-size: 0.9375rem; color: var(--dim); line-height: 1.7;
+      }
+      .saved-list { display: flex; flex-direction: column; gap: 1rem; }
+      .saved-card {
+        border: 1px solid var(--border); border-radius: 1rem;
+        background: var(--surface); padding: 1rem 1.25rem;
+      }
+      .saved-head {
+        display: flex; align-items: baseline; justify-content: space-between; gap: 0.75rem;
+      }
+      .saved-type { font-size: 0.875rem; font-weight: 700; }
+      .saved-head time { font-size: 0.8125rem; color: var(--dim); font-variant-numeric: tabular-nums; white-space: nowrap; }
+      .saved-points {
+        margin: 0.25rem 0 0; font-size: 2rem; line-height: 1.2; font-weight: 900;
+        color: var(--highlight); font-variant-numeric: tabular-nums;
+      }
+      .saved-points-unit { font-size: 1rem; font-weight: 700; }
+      .saved-details {
+        margin: 0.75rem 0 0; display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem 1rem;
+      }
+      .saved-details dt { font-size: 0.75rem; font-weight: 700; color: var(--dim); }
+      .saved-details dd {
+        margin: 0.125rem 0 0; font-size: 0.9375rem; font-weight: 700;
+        font-variant-numeric: tabular-nums; overflow-wrap: anywhere;
+      }
+      .saved-memo {
+        margin: 0.75rem 0 0; border-radius: 0.5rem; background: var(--bg);
+        padding: 0.5rem 0.75rem; font-size: 0.875rem; line-height: 1.6; overflow-wrap: anywhere;
+      }
+      .saved-actions {
+        margin-top: 0.875rem; display: flex; align-items: center; justify-content: flex-end;
+        gap: 0.5rem; flex-wrap: wrap;
+      }
+      .confirm-text { margin-right: auto; font-size: 0.875rem; font-weight: 700; }
+      .delete-btn {
+        min-height: 2.75rem; cursor: pointer; border-radius: 999px;
+        padding: 0.375rem 1rem; font-size: 0.875rem; font-weight: 700;
+        background: transparent; color: var(--dim); border: 1px solid var(--border);
+      }
+      .delete-btn.danger { background: var(--highlight); border-color: var(--highlight); color: #ffffff; }
+      .x-post-btn {
+        min-height: 2.75rem; display: inline-flex; align-items: center;
+        border-radius: 999px; padding: 0.375rem 1rem;
+        font-size: 0.875rem; font-weight: 700; text-decoration: none;
+        background: #000000; color: #ffffff; border: 1px solid #000000;
+      }
+      @media (prefers-color-scheme: dark) {
+        .x-post-btn { border-color: var(--border); }
+      }
+      .support-card {
+        border: 1px solid var(--border); border-radius: 0.75rem;
+        background: var(--surface); padding: 1rem;
+      }
+      .support-toggle {
+        width: 100%; display: flex; align-items: center; gap: 0.5rem;
+        cursor: pointer; text-align: left;
+        border: 0; background: transparent; padding: 0;
+        font-size: 0.9375rem; font-weight: 700;
+      }
+      .support-toggle .support-title {
+        flex: 1; min-width: 0; font-size: 0.8125rem; letter-spacing: -0.02em;
+      }
+      @media (min-width: 640px) {
+        .support-toggle .support-title { font-size: 0.9375rem; letter-spacing: 0; }
+      }
+      .support-head-total {
+        color: var(--highlight); font-variant-numeric: tabular-nums; white-space: nowrap;
+      }
+      .support-toggle .chev { color: var(--dim); }
+      #support-body { margin-top: 0.75rem; }
+      .support-note { font-size: 0.75rem; color: var(--dim); margin: 0 0 0.75rem; line-height: 1.6; }
+      .support-head, .support-row {
+        display: grid; grid-template-columns: 3.25rem repeat(3, minmax(0, 1fr));
+        gap: 0.5rem; align-items: center;
+      }
+      @media (min-width: 640px) {
+        .support-head, .support-row { grid-template-columns: 4.5rem repeat(3, minmax(0, 1fr)); gap: 0.75rem; }
+      }
+      .support-head span {
+        font-size: 0.6875rem; font-weight: 700; color: var(--dim); text-align: center;
+        white-space: nowrap;
+      }
+      .support-row { margin-top: 0.5rem; }
+      .support-rarity { font-size: 0.875rem; font-weight: 700; white-space: nowrap; }
+      .support-row input[type="number"] { text-align: center; padding: 0.5rem 0.25rem; }
+      .support-count {
+        margin: 0.75rem 0 0; font-size: 0.875rem; font-weight: 700;
+        font-variant-numeric: tabular-nums;
+      }
+      .support-warning {
+        margin: 0.5rem 0 0; border-radius: 0.5rem; background: var(--bg);
+        padding: 0.5rem 0.75rem; font-size: 0.875rem; font-weight: 700; color: var(--highlight);
+      }
+      .support-summary {
+        display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-top: 1rem;
+      }
+      .reverse-card {
+        margin-top: 1.5rem; border: 1px solid var(--border); border-radius: 0.75rem;
+        background: var(--surface); padding: 1rem;
+      }
+      .reverse-toggle {
+        width: 100%; display: flex; align-items: center; gap: 0.5rem;
+        cursor: pointer; text-align: left;
+        border: 0; background: transparent; padding: 0;
+        font-size: 0.9375rem; font-weight: 700;
+      }
+      .reverse-toggle .reverse-title { flex: 1; min-width: 0; }
+      .reverse-head-total {
+        color: var(--highlight); font-variant-numeric: tabular-nums; white-space: nowrap;
+      }
+      .reverse-toggle .chev { color: var(--dim); }
+      #reverse-body { margin-top: 0.75rem; }
+      .per-run-row { display: flex; gap: 0.5rem; align-items: stretch; }
+      .per-run-row input[type="number"] { flex: 1; min-width: 0; }
+      .use-result-btn {
+        flex-shrink: 0; cursor: pointer; border-radius: 0.5rem;
+        padding: 0.5rem 0.75rem; font-size: 0.8125rem; font-weight: 700;
+        background: transparent; color: var(--accent); border: 1px solid var(--accent);
+        white-space: nowrap;
+      }
+      .use-result-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+      .reverse-message {
+        margin: 1rem 0 0; border-radius: 0.5rem; background: var(--bg);
+        padding: 0.5rem 0.75rem; text-align: center; font-size: 0.875rem; font-weight: 700;
+      }
+      .reverse-runs { color: var(--highlight); }
+      [hidden] { display: none !important; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div class="tabbar">
+        <div class="tabs" role="tablist" aria-label="計算モード">
+          <button type="button" class="tab" role="tab" id="tab-solo" aria-selected="true">ひとりでライブ</button>
+          <button type="button" class="tab" role="tab" id="tab-multi" aria-selected="false">みんなでライブ</button>
+          <button type="button" class="tab" role="tab" id="tab-saved" aria-selected="false">保存済み<span class="tab-count" id="saved-count" hidden></span></button>
+        </div>
+      </div>
+
+      <div id="calc-view">
+      <div class="stack">
+        <div>
+          <button type="button" class="settings-toggle" id="settings-toggle" aria-expanded="false" aria-label="曲などの設定を変更する">
+            <span>曲などの設定を変更する</span>
+            <span class="chev" id="settings-chev" aria-hidden="true">▼</span>
+          </button>
+          <div class="settings-panel" id="settings-panel" hidden>
+            <div class="field">
+              <span>曲</span>
+              <select id="song" aria-label="曲">
+                <option value="hitorinbo-envy" selected>独りんぼエンヴィー（基礎点 100）</option>
+              </select>
+            </div>
+            <div class="field">
+              <span>難易度</span>
+              <select id="difficulty" aria-label="難易度">
+                <option value="EXPERT" selected>EXPERT（Lv.22）</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="field">
+            <span>総合力</span>
+            <input type="number" id="power" aria-label="総合力" inputmode="numeric" min="0" placeholder="例: 300000" />
+          </div>
+          <div class="field">
+            <span>ライブボーナス</span>
+            <select id="boost" aria-label="ライブボーナス"></select>
+          </div>
+        </div>
+
+        <div class="grid-bonus">
+          <div class="field">
+            <span>編成ボーナス合計（%）</span>
+            <div class="bonus-wrap">
+              <div class="bonus-display" id="bonus-display" aria-label="編成ボーナス合計">250%</div>
+              <input type="number" id="direct-bonus" aria-label="編成ボーナス合計（直接入力）"
+                     inputmode="decimal" min="0" step="any" placeholder="例: 300" hidden />
+              <button type="button" class="direct-btn" id="direct-btn"
+                      aria-label="編成ボーナス合計を直接入力する" aria-pressed="false">直接入力</button>
+            </div>
+          </div>
+          <div class="field">
+            <span>実効値（%）</span>
+            <div class="effective-display" id="effective-display" aria-label="実効値">144%</div>
+          </div>
+        </div>
+
+        <fieldset>
+          <legend>編成（5人）</legend>
+          <p class="note" id="direct-note" hidden>編成ボーナス合計を直接入力中のため、各メンバーのマスラン設定は無効です。</p>
+          <div class="members" id="members"></div>
+        </fieldset>
+
+        <section class="support-card" aria-label="サポートユニット（ワールドクラウン）">
+          <button type="button" class="support-toggle" id="support-toggle"
+                  aria-expanded="false" aria-controls="support-body"
+                  aria-label="サポートユニット（ワールドクラウン）の入力欄を開く">
+            <span class="support-title">サポートユニット（ワールドクラウン）</span>
+            <span class="support-head-total" id="support-head-total">+0%</span>
+            <span class="chev" id="support-chev" aria-hidden="true">▼</span>
+          </button>
+          <div id="support-body" hidden>
+          <p class="support-note">
+            レアリティごとに枚数・マスランク合計・スキルLv合計を入れてください。スキルLv合計は全カードのLvの合計で、計算では枚数分を引いた「Lv−1の合計」を使います。★3以下のマスランクとスキルLvボーナスは線形近似です。
+          </p>
+          <div class="support-head" aria-hidden="true">
+            <span></span><span>枚数</span><span>マスランク合計</span><span>スキルLv合計</span>
+          </div>
+          <div id="support-rows"></div>
+          <p class="support-count" id="support-count">合計枚数：0 / 30枚</p>
+          <p class="support-warning" id="support-warning" role="status" hidden>
+            合計枚数が30枚を超えています。計算は入力どおり行います。
+          </p>
+          <div class="grid-2 mt">
+            <div class="field">
+              <span>指定キャラ枚数</span>
+              <input type="number" id="designated-count" aria-label="指定キャラ枚数"
+                     inputmode="numeric" min="0" step="1" value="30" />
+              <span class="sub" id="designated-sub"></span>
+            </div>
+          </div>
+          <div class="support-summary">
+            <div class="field">
+              <span>サポートボーナス合計</span>
+              <div class="effective-display" id="support-total-display" aria-label="サポートボーナス合計">0%</div>
+            </div>
+            <div class="field">
+              <span>合計イベントボーナス</span>
+              <div class="effective-display" id="grand-bonus-display" aria-label="合計イベントボーナス（編成＋サポート）">250%</div>
+            </div>
+          </div>
+          </div>
+        </section>
+
+        <div id="multi-extra" hidden>
+          <label class="check-label">
+            <input type="checkbox" id="assume-self" checked
+                   aria-label="自分の編成がそのまま部屋の全員分だと仮定して計算する" />
+            自分の編成がそのまま部屋の全員分だと仮定して計算する
+          </label>
+          <p class="note mt" id="assume-note" style="margin-top:0.5rem">
+            部屋の総合力合計＝自分の総合力×プレイ人数、他のプレイヤーのスコア合計＝自分の推定スコア×（プレイ人数−1）で自動計算します。
+          </p>
+          <div class="grid-2 mt">
+            <div class="field">
+              <span>部屋の総合力合計</span>
+              <input type="number" id="room-power" aria-label="部屋の総合力合計" inputmode="numeric" min="0" placeholder="例: 1500000" disabled />
+              <span class="sub" id="room-power-sub"></span>
+            </div>
+            <div class="field">
+              <span>プレイ人数</span>
+              <select id="player-count" aria-label="プレイ人数"></select>
+            </div>
+            <div class="field">
+              <span>他のプレイヤーのスコア合計</span>
+              <input type="number" id="others-score" aria-label="他のプレイヤーのスコア合計" inputmode="numeric" min="0" placeholder="例: 8000000" disabled />
+              <span class="sub" id="others-score-sub"></span>
+            </div>
+            <label class="check-label" style="align-self:end">
+              <input type="checkbox" id="custom-room" aria-label="カスタムルーム" />
+              カスタムルーム
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <section class="result" aria-label="計算結果">
+        <div class="result-head">
+          <p class="label">獲得ポイント</p>
+          <p class="points" id="points">—</p>
+          <p class="sub">推定スコアはAP（全PERFECT・フルコンボ）前提です</p>
+        </div>
+        <p class="blocked" id="blocked" role="status" hidden></p>
+        <div class="steps" id="steps"></div>
+        <div class="save-block">
+          <label class="field">
+            <span>メモ（任意）</span>
+            <input type="text" id="memo" aria-label="メモ" maxlength="200" placeholder="例: イベント最終日" />
+          </label>
+          <button type="button" class="save-btn" id="save-btn" disabled>この結果を保存</button>
+          <p class="save-note">保存した結果はこのブラウザに残り、「保存済み」タブで見られます。</p>
+          <p class="save-feedback" id="save-feedback" role="status" hidden></p>
+        </div>
+      </section>
+
+      <section class="reverse-card" aria-label="目標ポイント逆算">
+        <button type="button" class="reverse-toggle" id="reverse-toggle"
+                aria-expanded="false" aria-controls="reverse-body"
+                aria-label="目標ポイント逆算の入力欄を開く">
+          <span class="reverse-title">目標ポイント逆算</span>
+          <span class="reverse-head-total" id="reverse-head-total"></span>
+          <span class="chev" id="reverse-chev" aria-hidden="true">▼</span>
+        </button>
+        <div id="reverse-body" hidden>
+          <div class="grid-2">
+            <div class="field">
+              <span>現在のポイント</span>
+              <input type="number" id="reverse-current" aria-label="現在のポイント"
+                     inputmode="numeric" min="0" step="1" value="0" />
+            </div>
+            <div class="field">
+              <span>目標ポイント</span>
+              <input type="number" id="reverse-target" aria-label="目標ポイント"
+                     inputmode="numeric" min="0" step="1" value="0" />
+            </div>
+          </div>
+          <div class="field mt">
+            <span>1回あたりポイント</span>
+            <div class="per-run-row">
+              <input type="number" id="reverse-per-run" aria-label="1回あたりポイント"
+                     inputmode="numeric" min="0" step="1" value="0" />
+              <button type="button" class="use-result-btn" id="use-result-btn"
+                      aria-label="計算結果の獲得ポイントを1回あたりポイントに入れる" disabled>計算結果を使う</button>
+            </div>
+          </div>
+          <div class="grid-2 mt">
+            <div class="field">
+              <span>1回の分数（任意）</span>
+              <input type="number" id="reverse-minutes" aria-label="1回の分数"
+                     inputmode="decimal" min="0" step="any" value="0" />
+              <span class="sub">0のときは所要時間を表示しません。</span>
+            </div>
+          </div>
+          <p class="reverse-message" id="reverse-message" role="status" hidden></p>
+          <div class="steps">
+            <div class="step">
+              <span class="step-label">残りポイント</span>
+              <span class="step-value" id="reverse-remaining">0 pt</span>
+            </div>
+            <div class="step">
+              <span class="step-label">必要回数</span>
+              <span class="step-value reverse-runs" id="reverse-runs">0回</span>
+            </div>
+            <div class="step">
+              <span class="step-label">到達見込み</span>
+              <span class="step-value" id="reverse-arrival">0 pt</span>
+            </div>
+            <div class="step" id="reverse-duration-row" hidden>
+              <span class="step-label">所要時間</span>
+              <span class="step-value" id="reverse-duration"></span>
+            </div>
+          </div>
+        </div>
+      </section>
+      </div>
+
+      <section id="saved-view" aria-label="保存済み結果" hidden>
+        <p class="note" id="saved-storage-note" hidden>この環境ではブラウザへの保存が使えないため、保存した結果はページを閉じると消えます。ダウンロードしたHTMLファイルをブラウザで開くと保存が残ります。</p>
+        <p class="saved-empty" id="saved-empty">保存済みの結果はまだありません。<br />計算結果の下の「この結果を保存」から保存できます。</p>
+        <div class="saved-list" id="saved-list"></div>
+      </section>
+
+      <footer>
+        <p>計算式はnoteの記事を参考にしています。<br />
+          <a href="https://note.com/tomo3021/n/n0029acc767f8?sub_rt=share_b" target="_blank" rel="noopener noreferrer">https://note.com/tomo3021/n/n0029acc767f8?sub_rt=share_b</a>
+        </p>
+      </footer>
+    </main>
+
+    <script>
+      "use strict";
+
+      /* ---- 固定データ: 独りんぼエンヴィー EXPERT ---- */
+      var SONG = { name: "独りんぼエンヴィー", difficulty: "EXPERT", basePoints: 100, level: 22, totalWeight: 436.3 };
+      var SKILL_RATIO = 0.4109;      // スキル区間は重み全体の41.09%（6回で等分、実測に合わせて調整）
+      var COMBO_FACTOR = 1.03;       // コンボボーナス平均+3%
+      var FEVER_FACTOR = 1 + (1 / 12) * 0.5; // FEVER近似係数 約1.0417
+      var ACTIVATION_ORDER = [0, 1, 2, 3, 4, 0]; // 6回目はリーダー再発動
+
+      var LIVE_BONUS = [
+        { count: 0, multiplier: 1 }, { count: 1, multiplier: 5 },
+        { count: 2, multiplier: 10 }, { count: 3, multiplier: 15 },
+        { count: 4, multiplier: 20 }, { count: 5, multiplier: 25 },
+        { count: 6, multiplier: 27 }, { count: 7, multiplier: 29 },
+        { count: 8, multiplier: 31 }, { count: 9, multiplier: 33 },
+        { count: 10, multiplier: 35 }
+      ];
+
+      var RARITY_OPTIONS = [
+        { label: "⭐︎4", coefficient: 2, skillMin: 80, skillMax: 160 },
+        { label: "AN/BD", coefficient: 1.5, skillMin: 60, skillMax: 80 },
+        { label: "⭐︎3", coefficient: 1, skillMin: 40, skillMax: 80 },
+        { label: "⭐︎2", coefficient: 0.2, skillMin: 10, skillMax: 50 },
+        { label: "⭐︎1", coefficient: 0.1, skillMin: 20, skillMax: 40 }
+      ];
+      var MEMBER_LABELS = ["リーダー", "メンバー2", "メンバー3", "メンバー4", "メンバー5"];
+
+      /* ---- サポートユニット（ワールドクラウン） ----
+         rarityBonus: 1枚あたり / masterCoef: マスランク1あたり（★3以下は最大値÷5の線形近似）
+         skillCoef: (Lv-1)1段あたり（最大値÷3の線形近似） */
+      var SUPPORT_RARITIES = [
+        { label: "★4", rarityBonus: 7, masterCoef: 0.5, skillCoef: 2.5 / 3 },
+        { label: "BN・AN", rarityBonus: 4.5, masterCoef: 0.4, skillCoef: 2 / 3 },
+        { label: "★3", rarityBonus: 1.5, masterCoef: 0.2, skillCoef: 1 / 3 },
+        { label: "★2", rarityBonus: 1, masterCoef: 0.1, skillCoef: 0.5 / 3 },
+        { label: "★1", rarityBonus: 0.5, masterCoef: 0.06, skillCoef: 0.3 / 3 }
+      ];
+      var DESIGNATED_BONUS = 5; // 指定キャラ1枚あたり%
+
+      /* ---- 状態 ---- */
+      var state = {
+        tab: "solo",
+        view: "calc",
+        boost: 5,
+        power: "",
+        bonusDirect: false,
+        directBonus: "",
+        roomPower: "",
+        playerCount: 5,
+        othersScore: "",
+        customRoom: false,
+        assumeSelf: true,
+        members: MEMBER_LABELS.map(function () {
+          return { skillValue: 80, charMatch: true, typeMatch: true, puCard: false, rarity: "⭐︎4", masterRank: 0 };
+        }),
+        support: {
+          designated: "30",
+          rows: SUPPORT_RARITIES.map(function () {
+            return { count: "0", master: "0", skill: "0" };
+          })
+        },
+        reverse: {
+          current: "0",
+          target: "0",
+          perRun: "0",
+          minutes: "0",
+          perRunManual: false, // 手入力したら計算結果の自動反映を止める
+          perRunFrozen: false  // 初期値を入れたら、以後はボタンか手入力でのみ変える
+        }
+      };
+
+      /* ---- 計算（既存版 calc.ts と同一） ---- */
+      function trunc2(x) { return Math.floor(x * 100) / 100; } // 小数第3位切り捨て
+      function trunc1(x) { return Math.floor(x * 10) / 10; }   // 小数第2位切り捨て
+
+      function liveBonusMultiplier(count) {
+        for (var i = 0; i < LIVE_BONUS.length; i++) {
+          if (LIVE_BONUS[i].count === count) return LIVE_BONUS[i].multiplier;
+        }
+        return 1;
+      }
+      function rarityOption(label) {
+        for (var i = 0; i < RARITY_OPTIONS.length; i++) {
+          if (RARITY_OPTIONS[i].label === label) return RARITY_OPTIONS[i];
+        }
+        return RARITY_OPTIONS[0];
+      }
+      function memberBonusValue(m) {
+        return (m.charMatch ? 25 : 0) + (m.typeMatch ? 25 : 0) + (m.puCard ? 20 : 0)
+          + rarityOption(m.rarity).coefficient * m.masterRank;
+      }
+      function effectiveValue(values) {
+        var others = 0;
+        for (var i = 1; i < values.length; i++) others += values[i];
+        return values[0] + others / 5;
+      }
+      function scorePerWeight(power) {
+        var base = power * (3.9 + SONG.level / 50);
+        return trunc2(base / SONG.totalWeight);
+      }
+      function soloApproxScore(perWeight, values) {
+        var perActivation = SKILL_RATIO / 6;
+        var factor = 1 - SKILL_RATIO;
+        for (var i = 0; i < ACTIVATION_ORDER.length; i++) {
+          factor += perActivation * (1 + values[ACTIVATION_ORDER[i]] / 100);
+        }
+        return Math.floor(perWeight * SONG.totalWeight * COMBO_FACTOR * factor);
+      }
+      function multiApproxScore(perWeight, eff, roomPowerTotal, playerCount) {
+        var factor = 1 - SKILL_RATIO + SKILL_RATIO * (1 + eff / 100);
+        var bonus = roomPowerTotal * 0.015 * playerCount;
+        return Math.floor(perWeight * SONG.totalWeight * COMBO_FACTOR * factor * FEVER_FACTOR + bonus);
+      }
+      function finishPoints(step2, boostCount, extraFactors) {
+        var step3 = Math.floor((step2 * SONG.basePoints) / 100);
+        var points = step3 * liveBonusMultiplier(boostCount);
+        for (var i = 0; i < extraFactors.length; i++) points = Math.floor(points * extraFactors[i]);
+        return { step3: step3, points: points };
+      }
+      function soloPoints(score, eventBonus, boostCount) {
+        var step1 = Math.floor(score / 20000);
+        var step2 = trunc1(((step1 + 100) * (eventBonus + 100)) / 100);
+        var fin = finishPoints(step2, boostCount, []);
+        return { step1: step1, step2: step2, step3: fin.step3, points: fin.points };
+      }
+      function multiPoints(myScore, othersScoreTotal, eventBonus, boostCount, isCustomRoom) {
+        var step1 = Math.floor(myScore / 17000);
+        var step1Other = Math.min(16, Math.floor(othersScoreTotal / 340000));
+        var step2 = trunc1(((step1 + step1Other + 110) * (eventBonus + 100)) / 100);
+        var extra = [];
+        if (isCustomRoom) extra.push(0.2);
+        var fin = finishPoints(step2, boostCount, extra);
+        return { step1: step1, step1Other: step1Other, step2: step2, step3: fin.step3, points: fin.points };
+      }
+
+      /* ---- 表示ヘルパー ---- */
+      function fmt(n) { return n.toLocaleString("ja-JP"); }
+      function fmtStep2(n) { return n.toLocaleString("ja-JP", { maximumFractionDigits: 1 }); }
+      function fmtValue(n) { return n.toLocaleString("ja-JP", { maximumFractionDigits: 2 }); }
+      function parseNum(v) {
+        var n = Number(v);
+        return String(v).trim() !== "" && isFinite(n) ? n : 0;
+      }
+      function el(id) { return document.getElementById(id); }
+
+      /* ---- 結果の保存（localStorage） ---- */
+      var STORAGE_KEY = "proseka-event-point-calculator:saved-results:v1";
+      var savedResults = [];
+      var confirmingId = null;
+      var lastResult = null;
+      var storageAvailable = (function () {
+        try {
+          var k = "__proseka_storage_test__";
+          localStorage.setItem(k, "1");
+          localStorage.removeItem(k);
+          return true;
+        } catch (e) { return false; }
+      })();
+
+      function loadSaved() {
+        if (!storageAvailable) { savedResults = []; return; }
+        try {
+          var raw = localStorage.getItem(STORAGE_KEY);
+          var parsed = raw ? JSON.parse(raw) : [];
+          savedResults = Array.isArray(parsed) ? parsed : [];
+        } catch (e) { savedResults = []; }
+      }
+      function persistSaved() {
+        if (!storageAvailable) return;
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(savedResults)); } catch (e) {}
+      }
+      function escapeHtml(s) {
+        return String(s).replace(/[&<>"']/g, function (c) {
+          return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+        });
+      }
+      function fmtDate(iso) {
+        var d = new Date(iso);
+        if (isNaN(d.getTime())) return "";
+        return d.toLocaleString("ja-JP", {
+          year: "numeric", month: "2-digit", day: "2-digit",
+          hour: "2-digit", minute: "2-digit"
+        });
+      }
+      function updateSavedCount() {
+        var badge = el("saved-count");
+        badge.hidden = savedResults.length === 0;
+        badge.textContent = savedResults.length ? "（" + savedResults.length + "）" : "";
+      }
+      function detailItem(label, value) {
+        return "<div><dt>" + label + "</dt><dd>" + value + "</dd></div>";
+      }
+      function xPostUrl(r) {
+        var lines = [];
+        if (r.memo) lines.push(r.memo);
+        lines.push(r.songName + " " + r.difficulty + "（" + r.liveType + "）");
+        lines.push("総合力 " + fmt(r.power));
+        lines.push("イベントボーナス " + fmtValue(r.eventBonus) + "%" +
+          (typeof r.supportBonus === "number" && r.supportBonus > 0
+            ? "（うちサポート " + fmtValue(r.supportBonus) + "%）"
+            : ""));
+        if (typeof r.effectiveValue === "number") {
+          lines.push("実効値 " + fmtValue(r.effectiveValue) + "%");
+        }
+        lines.push("推定スコア " + fmt(r.estimatedScore));
+        lines.push("獲得ポイント " + fmt(r.points) + "pt（" + r.boostCount + "炊き）");
+        return "https://x.com/intent/post?text=" + encodeURIComponent(lines.join("\n"));
+      }
+      function renderSaved() {
+        el("saved-storage-note").hidden = storageAvailable;
+        el("saved-empty").hidden = savedResults.length > 0;
+        var html = "";
+        savedResults.forEach(function (r) {
+          var actions;
+          if (confirmingId === r.id) {
+            actions =
+              '<div class="saved-actions">' +
+                '<span class="confirm-text">この結果を削除しますか？</span>' +
+                '<button type="button" class="delete-btn danger" data-action="confirm-delete" data-id="' + escapeHtml(r.id) + '">削除する</button>' +
+                '<button type="button" class="delete-btn" data-action="cancel-delete" data-id="' + escapeHtml(r.id) + '">やめる</button>' +
+              "</div>";
+          } else {
+            actions =
+              '<div class="saved-actions">' +
+                '<a class="x-post-btn" href="' + escapeHtml(xPostUrl(r)) + '" target="_blank" rel="noopener noreferrer" aria-label="この保存結果をXに投稿">Xに投稿</a>' +
+                '<button type="button" class="delete-btn" data-action="ask-delete" data-id="' + escapeHtml(r.id) + '" aria-label="この保存結果を削除">削除</button>' +
+              "</div>";
+          }
+          html +=
+            '<article class="saved-card">' +
+              '<div class="saved-head">' +
+                '<span class="saved-type">' + escapeHtml(r.liveType) + "</span>" +
+                "<time>" + escapeHtml(fmtDate(r.savedAt)) + "</time>" +
+              "</div>" +
+              '<p class="saved-points">' + fmt(r.points) + '<span class="saved-points-unit"> pt</span></p>' +
+              '<dl class="saved-details">' +
+                detailItem("曲", escapeHtml(r.songName) + "（" + escapeHtml(r.difficulty) + "）") +
+                detailItem("総合力", fmt(r.power)) +
+                detailItem("イベントボーナス", fmtValue(r.eventBonus) + "%") +
+                (typeof r.supportBonus === "number" && r.supportBonus > 0
+                  ? detailItem("うちサポートボーナス", fmtValue(r.supportBonus) + "%")
+                  : "") +
+                detailItem("ライブボーナス", r.boostCount + "炊き（×" + liveBonusMultiplier(r.boostCount) + "）") +
+                detailItem("実効値", typeof r.effectiveValue === "number" ? fmtValue(r.effectiveValue) + "%" : "未記録") +
+                detailItem("推定スコア", fmt(r.estimatedScore)) +
+              "</dl>" +
+              (r.memo ? '<p class="saved-memo">' + escapeHtml(r.memo) + "</p>" : "") +
+              actions +
+            "</article>";
+        });
+        el("saved-list").innerHTML = html;
+      }
+      function saveCurrentResult() {
+        if (!lastResult) return;
+        var record = {
+          id: Date.now().toString(36) + Math.random().toString(36).slice(2, 8),
+          savedAt: new Date().toISOString(),
+          liveType: lastResult.liveType,
+          songName: SONG.name,
+          difficulty: SONG.difficulty,
+          power: lastResult.power,
+          eventBonus: lastResult.eventBonus,
+          supportBonus: lastResult.supportBonus,
+          effectiveValue: lastResult.effectiveValue,
+          boostCount: lastResult.boostCount,
+          estimatedScore: lastResult.estimatedScore,
+          points: lastResult.points,
+          memo: el("memo").value.trim()
+        };
+        savedResults.unshift(record);
+        persistSaved();
+        renderSaved();
+        updateSavedCount();
+        el("memo").value = "";
+        var fb = el("save-feedback");
+        fb.textContent = "保存しました。「保存済み」タブで確認できます。";
+        fb.hidden = false;
+      }
+
+      /* ---- メンバーカード構築 ---- */
+      var memberEls = [];
+      function buildMembers() {
+        var container = el("members");
+        state.members.forEach(function (member, index) {
+          var label = MEMBER_LABELS[index];
+          var card = document.createElement("div");
+          card.className = "member";
+          card.innerHTML =
+            "<h3>" + label + "</h3>" +
+            '<p class="group-label">ボーナス条件</p>' +
+            '<div class="toggles">' +
+              '<button type="button" class="toggle" data-k="charMatch" aria-label="' + label + 'のキャラ一致">キャラ一致</button>' +
+              '<button type="button" class="toggle" data-k="typeMatch" aria-label="' + label + 'のタイプ一致">タイプ一致</button>' +
+              '<button type="button" class="toggle" data-k="puCard" aria-label="' + label + 'のPUカード">PUカード</button>' +
+            "</div>" +
+            '<div class="member-grid">' +
+              '<div><span class="mini-label">レアリティ</span>' +
+                '<select data-k="rarity" aria-label="' + label + 'のレアリティ"></select></div>' +
+              '<div><span class="mini-label">マスラン</span>' +
+                '<select data-k="masterRank" aria-label="' + label + 'のマスラン"></select></div>' +
+              '<div><span class="mini-label">ボーナス</span>' +
+                '<div class="member-bonus" data-k="bonus"></div></div>' +
+            "</div>" +
+            '<div class="skill-block">' +
+              '<p class="group-label">スキル</p>' +
+              '<div class="skill-grid">' +
+                "<div>" +
+                  '<input type="range" data-k="skill" step="5" aria-label="' + label + 'のスキル" />' +
+                  '<div class="skill-range"><span data-k="skillMin"></span><span data-k="skillMax"></span></div>' +
+                "</div>" +
+                '<div class="skill-value" data-k="skillValue"></div>' +
+              "</div>" +
+            "</div>";
+          container.appendChild(card);
+
+          var refs = { card: card };
+          card.querySelectorAll("[data-k]").forEach(function (node) {
+            refs[node.getAttribute("data-k")] = node;
+          });
+
+          RARITY_OPTIONS.forEach(function (r) {
+            var opt = document.createElement("option");
+            opt.value = r.label; opt.textContent = r.label;
+            refs.rarity.appendChild(opt);
+          });
+          [0, 1, 2, 3, 4, 5].forEach(function (n) {
+            var opt = document.createElement("option");
+            opt.value = String(n); opt.textContent = String(n);
+            refs.masterRank.appendChild(opt);
+          });
+
+          ["charMatch", "typeMatch", "puCard"].forEach(function (key) {
+            refs[key].addEventListener("click", function () {
+              member[key] = !member[key];
+              update();
+            });
+          });
+          refs.rarity.addEventListener("change", function () {
+            member.rarity = refs.rarity.value;
+            var range = rarityOption(member.rarity);
+            member.skillValue = Math.min(range.skillMax, Math.max(range.skillMin, member.skillValue));
+            update();
+          });
+          refs.masterRank.addEventListener("change", function () {
+            member.masterRank = Number(refs.masterRank.value);
+            update();
+          });
+          refs.skill.addEventListener("input", function () {
+            member.skillValue = Number(refs.skill.value);
+            update();
+          });
+
+          memberEls.push(refs);
+        });
+      }
+
+      function syncMembers() {
+        state.members.forEach(function (member, index) {
+          var refs = memberEls[index];
+          var disabled = state.bonusDirect;
+          ["charMatch", "typeMatch", "puCard"].forEach(function (key) {
+            refs[key].setAttribute("aria-pressed", member[key] ? "true" : "false");
+            refs[key].disabled = disabled;
+          });
+          refs.rarity.value = member.rarity;
+          refs.rarity.disabled = disabled;
+          refs.masterRank.value = String(member.masterRank);
+          refs.masterRank.disabled = disabled;
+          refs.bonus.textContent = fmtValue(memberBonusValue(member)) + "%";
+          refs.bonus.classList.toggle("dim", disabled);
+          var groupLabel = refs.card.querySelector(".group-label");
+          groupLabel.classList.toggle("dim", disabled);
+          var range = rarityOption(member.rarity);
+          refs.skill.min = String(range.skillMin);
+          refs.skill.max = String(range.skillMax);
+          refs.skill.value = String(member.skillValue);
+          refs.skill.setAttribute("aria-valuetext", fmtValue(member.skillValue) + "%");
+          refs.skillMin.textContent = fmtValue(range.skillMin) + "%";
+          refs.skillMax.textContent = fmtValue(range.skillMax) + "%";
+          refs.skillValue.textContent = fmtValue(member.skillValue) + "%";
+        });
+      }
+
+      /* ---- サポートユニット ---- */
+      function nonNeg(v) {
+        var n = parseNum(v);
+        return n > 0 ? n : 0;
+      }
+      function supportCalc() {
+        var totalCount = 0;
+        var total = 0;
+        SUPPORT_RARITIES.forEach(function (r, i) {
+          var row = state.support.rows[i];
+          var count = nonNeg(row.count);
+          totalCount += count;
+          total += count * r.rarityBonus
+            + nonNeg(row.master) * r.masterCoef
+            + Math.max(0, nonNeg(row.skill) - count) * r.skillCoef;
+        });
+        var designatedUsed = Math.min(nonNeg(state.support.designated), totalCount);
+        total += designatedUsed * DESIGNATED_BONUS;
+        return { totalCount: totalCount, designatedUsed: designatedUsed, total: total };
+      }
+      function buildSupport() {
+        var container = el("support-rows");
+        var fields = [
+          { key: "count", label: "枚数" },
+          { key: "master", label: "マスランク合計" },
+          { key: "skill", label: "スキルLv合計" }
+        ];
+        SUPPORT_RARITIES.forEach(function (r, index) {
+          var row = state.support.rows[index];
+          var div = document.createElement("div");
+          div.className = "support-row";
+          var name = document.createElement("span");
+          name.className = "support-rarity";
+          name.textContent = r.label;
+          div.appendChild(name);
+          fields.forEach(function (f) {
+            var input = document.createElement("input");
+            input.type = "number";
+            input.inputMode = "numeric";
+            input.min = "0";
+            input.step = "1";
+            input.value = row[f.key];
+            input.setAttribute("aria-label", r.label + "の" + f.label);
+            input.addEventListener("focus", function () {
+              if (input.value.trim() !== "" && Number(input.value) === 0) {
+                input.value = "";
+                row[f.key] = "";
+              }
+            });
+            input.addEventListener("blur", function () {
+              if (input.value.trim() === "") {
+                input.value = "0";
+                row[f.key] = "0";
+                update();
+              }
+            });
+            input.addEventListener("input", function () {
+              row[f.key] = input.value;
+              update();
+            });
+            div.appendChild(input);
+          });
+          container.appendChild(div);
+        });
+      }
+
+      /* ---- 目標ポイント逆算 ---- */
+      function formatDuration(totalMinutes) {
+        if (totalMinutes < 60) return fmtValue(totalMinutes) + "分";
+        var hours = Math.floor(totalMinutes / 60);
+        var mins = totalMinutes - hours * 60;
+        return fmt(hours) + "時間" + fmtValue(mins) + "分（" + fmtValue(totalMinutes) + "分）";
+      }
+      function renderReverse() {
+        var current = nonNeg(state.reverse.current);
+        var target = nonNeg(state.reverse.target);
+        var perRun = nonNeg(state.reverse.perRun);
+        var minutes = nonNeg(state.reverse.minutes);
+        var remaining = target - current;
+
+        var runs = null;
+        var arrival = null;
+        var message = "";
+        if (remaining <= 0) {
+          runs = 0;
+          arrival = current;
+          if (target > 0) message = "目標に到達しています。";
+        } else if (perRun <= 0) {
+          message = "1回あたりポイントが0のため計算できません。1回あたりポイントを入力してください。";
+        } else {
+          runs = Math.ceil(remaining / perRun);
+          arrival = current + runs * perRun;
+        }
+
+        el("reverse-remaining").textContent = fmt(Math.max(0, remaining)) + " pt";
+        el("reverse-runs").textContent = runs == null ? "—" : fmt(runs) + "回";
+        el("reverse-arrival").textContent = arrival == null ? "—" : fmt(arrival) + " pt";
+        el("reverse-head-total").textContent =
+          target <= 0 ? "" : (runs == null ? "—回" : "あと" + fmt(runs) + "回");
+        var showDuration = runs != null && minutes > 0;
+        el("reverse-duration-row").hidden = !showDuration;
+        if (showDuration) {
+          el("reverse-duration").textContent = formatDuration(runs * minutes);
+        }
+        el("reverse-message").hidden = message === "";
+        el("reverse-message").textContent = message;
+      }
+      function setPerRunFromResult() {
+        if (!lastResult) return;
+        state.reverse.perRun = String(lastResult.points);
+        el("reverse-per-run").value = state.reverse.perRun;
+        state.reverse.perRunManual = false;
+        state.reverse.perRunFrozen = true;
+      }
+
+      /* ---- 結果描画 ---- */
+      function stepRow(label, value) {
+        return '<div class="step"><span class="step-label">' + label +
+          '</span><span class="step-value">' + value + "</span></div>";
+      }
+
+      function update() {
+        syncMembers();
+
+        var values = state.members.map(function (m) { return m.skillValue; });
+        var autoBonus = state.members.reduce(function (sum, m) { return sum + memberBonusValue(m); }, 0);
+        var totalBonus = state.bonusDirect ? parseNum(state.directBonus) : autoBonus;
+        var eff = effectiveValue(values);
+        var power = parseNum(state.power);
+
+        el("bonus-display").textContent = fmtValue(totalBonus) + "%";
+        el("bonus-display").hidden = state.bonusDirect;
+        el("direct-bonus").hidden = !state.bonusDirect;
+        el("direct-btn").setAttribute("aria-pressed", state.bonusDirect ? "true" : "false");
+        el("direct-note").hidden = !state.bonusDirect;
+        el("effective-display").textContent = fmtValue(eff) + "%";
+        el("multi-extra").hidden = state.tab !== "multi";
+
+        var support = supportCalc();
+        var grandBonus = totalBonus + support.total;
+        el("support-total-display").textContent = fmtValue(support.total) + "%";
+        el("support-head-total").textContent = "+" + fmtValue(support.total) + "%";
+        el("grand-bonus-display").textContent = fmtValue(grandBonus) + "%";
+        el("support-count").textContent =
+          "合計枚数：" + fmtValue(support.totalCount) + " / 30枚";
+        el("support-warning").hidden = support.totalCount <= 30;
+        el("designated-sub").textContent =
+          "1枚ごとに+5%。計算に使うのは合計枚数までの" +
+          fmtValue(support.designatedUsed) + "枚（+" +
+          fmtValue(support.designatedUsed * DESIGNATED_BONUS) + "%）です。";
+        var bonusStep = stepRow(
+          "イベントボーナス合計（編成 " + fmtValue(totalBonus) +
+            "% ＋ サポート " + fmtValue(support.total) + "%）",
+          fmtValue(grandBonus) + "%");
+
+        var blocked = null;
+        if (state.power.trim() === "" || !isFinite(Number(state.power))) {
+          blocked = "総合力を入力してください。";
+        } else if (state.bonusDirect &&
+            (state.directBonus.trim() === "" || !isFinite(Number(state.directBonus)) ||
+             Number(state.directBonus) < 0 || Number(state.directBonus) > 100000)) {
+          blocked = "編成ボーナス合計は0〜100000の数値で直接入力してください。";
+        }
+
+        var points = null;
+        var stepsHtml = "";
+        lastResult = null;
+
+        if (!blocked) {
+          var perWeight = scorePerWeight(power);
+          if (state.tab === "solo") {
+            var soloScore = soloApproxScore(perWeight, values);
+            var sr = soloPoints(soloScore, grandBonus, state.boost);
+            points = sr.points;
+            lastResult = {
+              liveType: "ひとりでライブ", power: power, eventBonus: grandBonus,
+              supportBonus: support.total,
+              effectiveValue: eff, boostCount: state.boost,
+              estimatedScore: soloScore, points: sr.points
+            };
+            stepsHtml =
+              stepRow("推定スコア", fmt(soloScore)) +
+              bonusStep +
+              stepRow("① スコア ÷ 20000", fmt(sr.step1)) +
+              stepRow("② (① + 100) × ボーナス倍率", fmtStep2(sr.step2)) +
+              stepRow("③ ② × 基礎点 ÷ 100", fmt(sr.step3)) +
+              stepRow("獲得ポイント（③ × ライブボーナス）", fmt(sr.points));
+          } else {
+            var roomPowerTotal = state.assumeSelf ? power * state.playerCount : parseNum(state.roomPower);
+            var myScore = multiApproxScore(perWeight, eff, roomPowerTotal, state.playerCount);
+            var othersTotal = state.assumeSelf ? myScore * (state.playerCount - 1) : parseNum(state.othersScore);
+            var mr = multiPoints(myScore, othersTotal, grandBonus, state.boost, state.customRoom);
+            points = mr.points;
+            lastResult = {
+              liveType: "みんなでライブ", power: power, eventBonus: grandBonus,
+              supportBonus: support.total,
+              effectiveValue: eff, boostCount: state.boost,
+              estimatedScore: myScore, points: mr.points
+            };
+            stepsHtml =
+              stepRow("スキル実効値", fmtValue(eff) + "%") +
+              stepRow("自分の推定スコア（活躍ボーナス込み）", fmt(myScore)) +
+              bonusStep +
+              stepRow("① 自分のスコア ÷ 17000", fmt(mr.step1)) +
+              stepRow("①' 他のスコア合計 ÷ 340000（上限16）", fmt(mr.step1Other)) +
+              stepRow("② (① + ①' + 110) × ボーナス倍率", fmtStep2(mr.step2)) +
+              stepRow("③ ② × 基礎点 ÷ 100", fmt(mr.step3)) +
+              stepRow("獲得ポイント（③ × ライブボーナス" +
+                (state.customRoom ? " × 0.2" : "") + "）", fmt(mr.points));
+
+            // 自分全員分モードの自動計算値を入力欄へ反映
+            if (state.assumeSelf) {
+              el("room-power").value = String(roomPowerTotal);
+              el("others-score").value = String(othersTotal);
+            }
+          }
+        }
+
+        el("points").textContent = points != null ? fmt(points) : "—";
+        el("blocked").hidden = !blocked;
+        el("blocked").textContent = blocked || "";
+        el("steps").innerHTML = blocked ? "" : stepsHtml;
+        el("save-btn").disabled = !lastResult;
+        el("save-feedback").hidden = true;
+
+        // 逆算の1回あたりポイント初期値: 初めて開くまでは計算結果に追従し、
+        // 開いた時点の値を初期値として固定する（以後はボタンか手入力でのみ変更）
+        if (points != null && !state.reverse.perRunManual && !state.reverse.perRunFrozen) {
+          state.reverse.perRun = String(points);
+          var perRunInput = el("reverse-per-run");
+          if (document.activeElement !== perRunInput) perRunInput.value = state.reverse.perRun;
+        }
+        el("use-result-btn").disabled = !lastResult;
+        renderReverse();
+      }
+
+      /* ---- 初期化・イベント ---- */
+      function init() {
+        var boostSel = el("boost");
+        LIVE_BONUS.forEach(function (b) {
+          var opt = document.createElement("option");
+          opt.value = String(b.count);
+          opt.textContent = b.count + "炊き（×" + b.multiplier + "）";
+          boostSel.appendChild(opt);
+        });
+        boostSel.value = String(state.boost);
+
+        var pcSel = el("player-count");
+        [1, 2, 3, 4, 5].forEach(function (n) {
+          var opt = document.createElement("option");
+          opt.value = String(n);
+          opt.textContent = n + "人";
+          pcSel.appendChild(opt);
+        });
+        pcSel.value = String(state.playerCount);
+
+        buildMembers();
+        buildSupport();
+        el("support-toggle").addEventListener("click", function () {
+          var body = el("support-body");
+          var open = body.hidden;
+          body.hidden = !open;
+          el("support-toggle").setAttribute("aria-expanded", open ? "true" : "false");
+          el("support-toggle").setAttribute("aria-label",
+            "サポートユニット（ワールドクラウン）の入力欄を" + (open ? "閉じる" : "開く"));
+          el("support-chev").textContent = open ? "▲" : "▼";
+        });
+        el("designated-count").addEventListener("input", function (e) {
+          state.support.designated = e.target.value;
+          update();
+        });
+
+        el("reverse-toggle").addEventListener("click", function () {
+          var body = el("reverse-body");
+          var open = body.hidden;
+          body.hidden = !open;
+          el("reverse-toggle").setAttribute("aria-expanded", open ? "true" : "false");
+          el("reverse-toggle").setAttribute("aria-label",
+            "目標ポイント逆算の入力欄を" + (open ? "閉じる" : "開く"));
+          el("reverse-chev").textContent = open ? "▲" : "▼";
+          if (open && lastResult && !state.reverse.perRunManual) {
+            setPerRunFromResult();
+            renderReverse();
+          }
+        });
+        [
+          { id: "reverse-current", key: "current" },
+          { id: "reverse-target", key: "target" },
+          { id: "reverse-per-run", key: "perRun" },
+          { id: "reverse-minutes", key: "minutes" }
+        ].forEach(function (f) {
+          var input = el(f.id);
+          input.addEventListener("focus", function () {
+            if (input.value.trim() !== "" && Number(input.value) === 0) {
+              input.value = "";
+              state.reverse[f.key] = "";
+              if (f.key === "perRun") {
+                state.reverse.perRunManual = true;
+                state.reverse.perRunFrozen = true;
+              }
+              renderReverse();
+            }
+          });
+          input.addEventListener("blur", function () {
+            if (input.value.trim() === "") {
+              input.value = "0";
+              state.reverse[f.key] = "0";
+              renderReverse();
+            }
+          });
+          input.addEventListener("input", function () {
+            state.reverse[f.key] = input.value;
+            if (f.key === "perRun") {
+              state.reverse.perRunManual = true;
+              state.reverse.perRunFrozen = true;
+            }
+            renderReverse();
+          });
+        });
+        el("use-result-btn").addEventListener("click", function () {
+          setPerRunFromResult();
+          renderReverse();
+        });
+
+        el("tab-solo").addEventListener("click", function () { setTab("solo"); });
+        el("tab-multi").addEventListener("click", function () { setTab("multi"); });
+        el("tab-saved").addEventListener("click", function () { setTab("saved"); });
+        el("save-btn").addEventListener("click", saveCurrentResult);
+        el("saved-list").addEventListener("click", function (e) {
+          var btn = e.target.closest("[data-action]");
+          if (!btn) return;
+          var id = btn.getAttribute("data-id");
+          var action = btn.getAttribute("data-action");
+          if (action === "ask-delete") {
+            confirmingId = id;
+            renderSaved();
+          } else if (action === "cancel-delete") {
+            confirmingId = null;
+            renderSaved();
+          } else if (action === "confirm-delete") {
+            savedResults = savedResults.filter(function (r) { return r.id !== id; });
+            confirmingId = null;
+            persistSaved();
+            renderSaved();
+            updateSavedCount();
+          }
+        });
+
+        el("settings-toggle").addEventListener("click", function () {
+          var panel = el("settings-panel");
+          var open = panel.hidden;
+          panel.hidden = !open;
+          el("settings-toggle").setAttribute("aria-expanded", open ? "true" : "false");
+          el("settings-chev").textContent = open ? "▲" : "▼";
+        });
+
+        boostSel.addEventListener("change", function () {
+          state.boost = Number(boostSel.value);
+          update();
+        });
+        el("power").addEventListener("input", function (e) {
+          state.power = e.target.value;
+          update();
+        });
+        el("direct-btn").addEventListener("click", function () {
+          var on = !state.bonusDirect;
+          if (on && state.directBonus.trim() === "") {
+            var autoBonus = state.members.reduce(function (sum, m) { return sum + memberBonusValue(m); }, 0);
+            state.directBonus = String(Math.round(autoBonus * 100) / 100);
+            el("direct-bonus").value = state.directBonus;
+          }
+          state.bonusDirect = on;
+          update();
+        });
+        el("direct-bonus").addEventListener("input", function (e) {
+          state.directBonus = e.target.value;
+          update();
+        });
+
+        el("assume-self").addEventListener("change", function (e) {
+          state.assumeSelf = e.target.checked;
+          el("assume-note").hidden = !state.assumeSelf;
+          el("room-power").disabled = state.assumeSelf;
+          el("others-score").disabled = state.assumeSelf;
+          el("room-power-sub").hidden = !state.assumeSelf;
+          el("others-score-sub").hidden = !state.assumeSelf;
+          if (!state.assumeSelf) {
+            el("room-power").value = state.roomPower;
+            el("others-score").value = state.othersScore;
+          }
+          syncAssumeSubs();
+          update();
+        });
+        el("room-power").addEventListener("input", function (e) {
+          state.roomPower = e.target.value;
+          update();
+        });
+        pcSel.addEventListener("change", function () {
+          state.playerCount = Number(pcSel.value);
+          syncAssumeSubs();
+          update();
+        });
+        el("others-score").addEventListener("input", function (e) {
+          state.othersScore = e.target.value;
+          update();
+        });
+        el("custom-room").addEventListener("change", function (e) {
+          state.customRoom = e.target.checked;
+          update();
+        });
+
+        syncAssumeSubs();
+        loadSaved();
+        renderSaved();
+        updateSavedCount();
+        update();
+      }
+
+      function syncAssumeSubs() {
+        el("room-power-sub").textContent = "自動計算（自分の総合力×" + state.playerCount + "人）";
+        el("others-score-sub").textContent =
+          "自動計算（自分の推定スコア×" + Math.max(0, state.playerCount - 1) + "人分）";
+      }
+
+      function setTab(tab) {
+        if (tab === "saved") {
+          state.view = "saved";
+        } else {
+          state.view = "calc";
+          state.tab = tab;
+        }
+        el("tab-solo").setAttribute("aria-selected",
+          state.view === "calc" && state.tab === "solo" ? "true" : "false");
+        el("tab-multi").setAttribute("aria-selected",
+          state.view === "calc" && state.tab === "multi" ? "true" : "false");
+        el("tab-saved").setAttribute("aria-selected",
+          state.view === "saved" ? "true" : "false");
+        el("calc-view").hidden = state.view !== "calc";
+        el("saved-view").hidden = state.view !== "saved";
+        if (state.view === "saved") renderSaved(); else update();
+      }
+
+      init();
+    </script>
+  </body>
+</html>
