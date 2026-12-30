@@ -818,6 +818,11 @@
         }
         lines.push("推定スコア " + fmt(r.estimatedScore));
         lines.push("獲得ポイント " + fmt(r.points) + "pt（" + r.boostCount + "炊き）");
+        
+        // 計算機のURLを追加
+        lines.push("");
+        lines.push("https://scheat-svg.github.io/pjsk-Calculator/");
+        
         return "https://x.com/intent/post?text=" + encodeURIComponent(lines.join("\n"));
       }
       function renderSaved() {
